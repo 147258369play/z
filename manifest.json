@@ -1,0 +1,21 @@
+{
+  "name": "自动出帖子",
+  "short_name": "发帖工具",
+  "description": "一个简洁的自动发帖和管理工具。",
+  "start_url": "/自动出帖子.html",
+  "display": "standalone",
+  "background_color": "#f4f6f8",
+  "theme_color": "#667eea",
+  "icons": [
+    {
+      "src": "icons/icon-192x192.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "icons/icon-512x512.png",
+      "type": "image/png",
+      "sizes": "512x512"
+    }
+  ]
+}

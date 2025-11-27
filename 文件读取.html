@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>刷帖子 - 简洁风格 (文件导入版)</title>
+    
+    <!-- ★★★ PWA 魔法代码开始 ★★★ -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#667eea"/>
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="自动出帖子">
+    <link rel="apple-touch-icon" href="icons/icon-192x192.png">
+    <!-- ★★★ PWA 魔法代码结束 ★★★ -->
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: #f4f6f8;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        .container {
+            max-width: 500px;
+            margin: 0 auto;
+            height: 100vh;
+            position: relative;
+        }.input-section, .batch-import-section {
+            position: fixed;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%) translateY(-100%);
+            max-width: 500px;
+            width: 100%;
+            background: white;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            z-index: 1000;
+            transition: transform 0.3s ease;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .input-section.active, .batch-import-section.active {
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .input-section textarea, .batch-import-section textarea {
+            width: 100%;
+            height: 120px;
+            padding: 15px;
+            border: 2px solid #667eea;
+            border-radius: 10px;
+            font-size: 16px;
+            resize: none;
+            outline: none;
+        }.batch-import-section textarea {
+            height: 200px; /* 调整高度以适应文件上传按钮 */
+        }
+
+        .image-options, .emoji-options, .delimiter-section {
+            margin: 15px 0;
+        }
+
+        .image-options label, .emoji-options label, .delimiter-section label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: bold;
+        }
+
+        .delimiter-section input {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+
+        .image-type-selector, .emoji-selector {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .image-type-btn {
+            padding: 8px 16px;
+            border: 2px solid #667eea;
+            background: white;
+            color: #667eea;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+
+        .image-type-btn.active {
+            background: #667eea;
+            color: white;
+        }
+
+        .image-type-btn:active {
+            transform: scale(0.95);
+        }
+        
+        .emoji-btn {
+            background: #f0f2f5;
+            border: 2px solid transparent;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            font-size: 20px;
+            cursor: pointer;
+            transition: all 0.2s ease-in-out;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .emoji-btn:hover {
+            transform: scale(1.1);
+        }
+
+        .emoji-btn.active {
+            border-color: #ff2442;
+            background: #fff0f2;
+        }
+
+
+        .input-section .buttons, .batch-import-section .buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .input-section button, .batch-import-section button {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn-submit {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-submit:active {
+            background: #5568d3;
+        }
+
+        .btn-cancel {
+            background: #f0f0f0;
+            color: #333;
+        }
+
+        .btn-cancel:active {
+            background: #e0e0e0;
+        }.add-btn {
+            position: fixed;
+            bottom: 80px;
+            right: 30px;
+            width: 60px;
+            height: 60px;
+            background: #ff2442;
+            border-radius: 50%;
+            border: none;
+            color: white;
+            font-size: 32px;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(255, 36, 66, 0.4);
+            z-index: 999;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+        }
+
+        .add-btn:active {
+            transform: scale(0.95);
+        }.cards-container {
+            height: 100vh;
+            position: relative;
+            overflow: hidden;
+        }.card {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 85%;
+            max-width: 400px;
+            background: white;
+            border-radius: 20px;
+            padding: 0;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+            transition: all 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            opacity: 0;
+            pointer-events: none;
+            overflow: hidden;
+        }
+
+        .card.active {
+            opacity: 1;
+            pointer-events: auto;
+            z-index: 10;
+        }
+
+        .card.prev {
+            transform: translate(-50%, -150%);
+            opacity: 0;
+        }
+
+        .card.next {
+            transform: translate(-50%, 150%);
+            opacity: 0;
+        }
+
+        .card-image {
+            width: 100%;
+            height: 180px;
+            object-fit: cover;
+            background-color: #e0e0e0;
+            display: block;
+            cursor: grab;
+        }
+
+        .card-body {
+            padding: 20px;
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .avatar {
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            margin-right: 12px;
+            flex-shrink: 0;
+            background-color: #f0f2f5;
+        }
+
+        .user-info {
+            flex: 1;
+        }
+
+        .username {
+            font-weight: bold;
+            font-size: 15px;
+            color: #333;
+        }
+
+        .time {
+            font-size: 11px;
+            color: #999;
+            margin-top: 2px;
+        }
+
+        .card-content {
+            font-size: 16px;
+            line-height: 1.6;
+            color: #333;
+            margin-bottom: 15px;
+            word-wrap: break-word;
+            white-space: pre-wrap;
+            max-height: 190px;
+            overflow-y: auto;
+        }
+
+        .card-footer {
+            display: flex;
+            justify-content: space-around;
+            padding-top: 15px;
+            border-top: 1px solid #f0f0f0;
+        }
+
+        .action-btn {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            background: none;
+            border: none;
+            color: #666;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+            padding: 5px 10px;
+        }
+
+        .action-btn:active {
+            transform: scale(0.95);
+        }
+
+        .action-btn.liked {
+            color: #ff2442;
+        }.comments-section {
+            border-top: 1px solid #f0f0f0;
+            padding: 15px 20px;
+            max-height: 200px;
+            overflow-y: auto;
+            background: #fafafa;
+        }
+
+        .comment-item {
+            margin-bottom: 12px;
+            padding: 10px;
+            background: white;
+            border-radius: 8px;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .comment-header { display: flex; align-items: center; margin-bottom: 5px; }
+        .comment-avatar { width: 24px; height: 24px; border-radius: 50%; background: #ff6b6b; display: flex; align-items: center; justify-content: center; font-size: 12px; margin-right: 8px; }
+        .comment-username { font-size: 13px; font-weight: bold; color: #333; flex: 1; }
+        .comment-time { font-size: 11px; color: #999; }
+        .comment-content { font-size: 14px; color: #666; line-height: 1.4; margin-left: 32px; }
+        .comment-actions { display: flex; gap: 15px; margin-left: 32px; margin-top: 5px; }
+        .comment-like-btn { background: none; border: none; color: #999; font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 3px; transition: all 0.3s; }
+        .comment-like-btn.liked { color: #ff2442; }
+        .comment-like-btn:active { transform: scale(0.95); }
+        .no-comments { text-align: center; color: #999; font-size: 13px; padding: 20px; }
+        
+        .comment-input-section { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%) translateY(100%); max-width: 500px; width: 100%; background: white; padding: 15px 20px; box-shadow: 0 -2px 10px rgba(0,0,0,0.1); z-index: 1001; transition: transform 0.3s ease; }
+        .comment-input-section.active { transform: translateX(-50%) translateY(0); }
+        .comment-input-wrapper { display: flex; gap: 10px; align-items: center; }
+        .comment-input-section input { flex: 1; padding: 10px 15px; border: 2px solid #667eea; border-radius: 20px; font-size: 14px; outline: none; }
+        .comment-send-btn { padding: 10px 20px; background: #667eea; color: white; border: none; border-radius: 20px; cursor: pointer; font-size: 14px; transition: all 0.3s; }
+        .comment-send-btn:active { background: #5568d3; transform: scale(0.95); }
+        .comment-cancel-btn { padding: 10px 20px; background: #f0f0f0; color: #333; border: none; border-radius: 20px; cursor: pointer; font-size: 14px; transition: all 0.3s; }
+        .comment-cancel-btn:active { background: #e0e0e0; transform: scale(0.95); }
+
+        .hint { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; color: #888; font-size: 18px; z-index: 1; width: 80%; }
+        .hint-icon { font-size: 60px; margin-bottom: 20px; }
+        
+        .swipe-hint { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); color: #555; font-size: 14px; pointer-events: none; z-index: 5; text-align: center; background: rgba(255,255,255,0.7); padding: 10px 20px; border-radius: 20px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        
+        .delete-btn { position: absolute; top: 15px; right: 15px; background: rgba(255, 68, 68, 0.9); color: white; border: none; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; font-size: 18px; display: flex; align-items: center; justify-content: center; opacity: 0.9; transition: all 0.3s; z-index: 20; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
+        .delete-btn:active { opacity: 1; transform: scale(0.95); }
+        
+        .search-container { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 100; display: flex; align-items: center; gap: 8px; }
+        #searchInput { padding: 8px 16px; border-radius: 20px; border: 1px solid #ccc; font-size: 14px; width: 200px; outline: none; box-shadow: 0 2px 5px rgba(0,0,0,0.1); transition: all 0.3s; }
+        #searchInput:focus { border-color: #667eea; box-shadow: 0 2px 8px rgba(102, 126, 234, 0.4); }
+        #searchResultCount { background: rgba(0,0,0,0.4); color: white; padding: 8px 12px; border-radius: 15px; font-size: 12px; min-width: 50px; text-align: center; }
+        
+        .top-buttons-container { position: fixed; top: 20px; right: 20px; z-index: 100; display: flex; gap: 10px; }
+        .top-btn { color: white; border: none; padding: 8px 16px; border-radius: 20px; font-size: 12px; cursor: pointer; transition: background-color 0.3s; }
+        #clearBtn { background: rgba(255, 68, 68, 0.8); }
+        #clearBtn:active { background: rgba(255, 68, 68, 1); }#openBatchBtn { background: rgba(102, 126, 234, 0.8); }
+        #openBatchBtn:active { background: rgba(102, 126, 234, 1); }
+        
+        .card-image.loading { animation: pulse 1.5s ease-in-out infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+        
+        .delete-comment-btn { background: none; border: none; color: #ff4444; font-size: 12px; cursor: pointer; padding: 0; margin-left: auto; }
+        .delete-comment-btn:active { opacity: 0.7; }
+
+        /* ★★★ 新增/修改的CSS ★★★ */
+        .file-upload-section {
+            margin-bottom: 15px;
+        }
+        .file-upload-section label {
+            display: block;
+            margin-bottom: 8px;
+            color: #555;
+            font-weight: bold;
+            font-size: 14px;
+        }
+        .btn-upload {
+            width: 100%;
+            padding: 12px;
+            border: 2px dashed #667eea;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            background: #f7f8ff;
+            color: #667eea;
+            transition: all 0.3s;
+            font-weight: bold;
+        }
+        .btn-upload:hover {
+            background: #eef1ff;
+        }
+        /* ★★★ CSS结束 ★★★ */
+        body.dark-theme {
+    background-color: #1e1e1e;
+    color: #e0e0e0;
+}
+
+/* 过渡效果，让切换更柔和 */
+body, .card, .input-section, .batch-import-section, .comment-input-section, .btn-cancel, .btn-submit, .top-btn, #searchInput {
+    transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease;
+}
+
+body.dark-theme .card,
+body.dark-theme .input-section,
+body.dark-theme .batch-import-section,
+body.dark-theme .comment-input-section,
+body.dark-theme #searchResultCount {
+    background-color: #2c2c2c;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+}
+
+body.dark-theme .username,
+body.dark-theme .card-content,
+body.dark-theme .hint,
+body.dark-theme .action-btn,
+body.dark-theme .comment-username,
+body.dark-theme .comment-content {
+    color: #d1d1d1;
+}
+
+body.dark-theme .time,
+body.dark-theme .no-comments {
+    color: #888;
+}
+
+body.dark-theme .card-footer,
+body.dark-theme .comments-section,
+body.dark-theme .comment-item {
+    border-top-color: #444;
+}
+
+body.dark-theme .comment-item {
+    background: #3a3a3a;
+}
+body.dark-theme .comments-section {
+    background: #252525;
+}
+
+
+body.dark-theme textarea,
+body.dark-theme #delimiterInput,
+body.dark-theme #searchInput,
+body.dark-theme .comment-input-section input {
+    background-color: #3a3a3a;
+    color: #e0e0e0;
+    border-color: #555;
+}
+
+body.dark-theme .btn-cancel,
+body.dark-theme .comment-cancel-btn {
+    background: #444;
+    color: #ccc;
+}
+
+body.dark-theme .emoji-btn {
+    background: #3a3a3a;
+}
+/* ★★★ 自定义图片上传样式 ★★★ */
+.image-upload-section {
+    margin: 15px 0;
+}
+.image-upload-section label {
+    display: block;
+    margin-bottom: 8px;
+    color: #333;
+    font-weight: bold;
+}
+#imagePreviewContainer {
+    position: relative;
+    margin-bottom: 10px;
+    width: 100%;
+    height: 180px; /* 和卡片里的图片一样高 */
+    border-radius: 10px;
+    overflow: hidden;
+    background-color: #e0e0e0;
+}
+#imagePreview {
+    width: 100%;
+    height: 100%;
+    object-fit: cover; /* 保证图片不变形 */
+    display: block;
+}
+#removeImageBtn {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(0, 0, 0, 0.6);
+    color: white;
+    font-size: 18px;
+    font-weight: bold;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    transition: background 0.3s;
+}
+#removeImageBtn:hover {
+    background: rgba(255, 0, 0, 0.8);
+}
+/* 对夜间模式进行适配 */
+body.dark-theme .image-upload-section label {
+    color: #d1d1d1;
+}
+body.dark-theme #imagePreviewContainer {
+    background-color: #3a3a3a;
+}
+    </style>
+</head>
+<body>
+    <div class="container"><div class="search-container" id="searchContainer" style="display: none;">
+            <input type="text" id="searchInput" placeholder="🔍 搜索帖子..." oninput="handleSearch()">
+            <span id="searchResultCount"></span>
+        </div><div class="top-buttons-container" id="topButtonsContainer" style="display: none;">
+          <button class="top-btn" id="themeToggleBtn" onclick="toggleTheme()">🌙</button>
+            <button class="top-btn" id="openBatchBtn" onclick="openBatchImport()">批量导入</button>
+            <button class="top-btn" id="clearBtn" onclick="clearAllPosts()">清空全部</button>
+        </div><div class="input-section" id="inputSection">
+            <textarea id="postContent" placeholder="分享你的想法..."></textarea>
+            <div class="image-upload-section">
+    <label>上传自定义图片 (可选):</label>
+    
+    <!-- 这个是图片预览区，一开始是藏起来的 -->
+    <div id="imagePreviewContainer" style="display: none;">
+        <img id="imagePreview" src="#" alt="图片预览">
+        <button id="removeImageBtn" onclick="removeCustomImage()">×</button>
+    </div>
+
+    <!-- 这是用户看到的按钮，我们用了和之前批量导入相似的样式 -->
+    <button id="uploadTriggerBtn" class="btn-upload" onclick="document.getElementById('customImageInput').click(); return false;">📁 选择图片</button>
+
+    <!-- 这是真正用来选文件的input，被我们藏起来了 -->
+    <input type="file" id="customImageInput" accept="image/*" style="display: none;" onchange="handleImageSelect(event)">
+</div>
+            <div class="emoji-options">
+                <label>选择心情 (可选):</label>
+                <div class="emoji-selector">
+                    <button class="emoji-btn" onclick="selectPostEmoji(event)" data-emoji="😊">😊</button>
+                    <button class="emoji-btn" onclick="selectPostEmoji(event)" data-emoji="😂">😂</button>
+                    <button class="emoji-btn" onclick="selectPostEmoji(event)" data-emoji="🥰">🥰</button>
+                    <button class="emoji-btn" onclick="selectPostEmoji(event)" data-emoji="😎">😎</button>
+                    <button class="emoji-btn" onclick="selectPostEmoji(event)" data-emoji="🤔">🤔</button>
+                    <button class="emoji-btn" onclick="selectPostEmoji(event)" data-emoji="🥳">🥳</button>
+                    <button class="emoji-btn" onclick="selectPostEmoji(event)" data-emoji="😭">😭</button>
+                </div>
+            </div>
+            <div class="image-options">
+                <label>选择图片类型：</label>
+                <div class="image-type-selector">
+                    <button class="image-type-btn active" data-type="nature" onclick="selectImageType('nature')">🌿 自然</button>
+                    <button class="image-type-btn" data-type="city" onclick="selectImageType('city')">🏙️ 城市</button>
+                    <button class="image-type-btn" data-type="food" onclick="selectImageType('food')">🍔 美食</button>
+                    <button class="image-type-btn" data-type="animal" onclick="selectImageType('animal')">🐱 动物</button>
+                    <button class="image-type-btn" data-type="art" onclick="selectImageType('art')">🎨 艺术</button>
+                    <button class="image-type-btn" data-type="random" onclick="selectImageType('random')">🎲 随机</button>
+                </div>
+            </div>
+            <div class="buttons">
+                <button class="btn-cancel" onclick="closeInput()">取消</button>
+                <button class="btn-submit" onclick="addPost()">发布</button>            </div>
+        </div>
+        
+        <!-- ★★★ 修改后的批量导入面板 ★★★ -->
+        <div class="batch-import-section" id="batchImportSection">
+            <div class="file-upload-section">
+                <label>从文件导入 (推荐.txt格式):</label>
+                <!-- 隐藏的文件输入框 -->
+                <input type="file" id="fileInput" accept=".txt" style="display: none;" onchange="handleFileSelect(event)">
+                <!-- 自定义按钮，点击时触发隐藏的输入框 -->
+                <button class="btn-upload" onclick="document.getElementById('fileInput').click()">📁 选择文件</button>
+            </div>
+
+            <textarea id="batchContent" placeholder="或在此处直接粘贴长文本..."></textarea>
+            
+            <div class="delimiter-section">
+                <label for="delimiterInput">分隔符 (留空则按段落分割)</label>
+                <input type="text" id="delimiterInput" placeholder="例如：--- (输入 \n 代表换行符)">
+            </div>
+            <div class="buttons">
+                <button class="btn-cancel" onclick="closeBatchImport()">取消</button>
+                <button class="btn-submit" onclick="generateBatchPosts()">一键生成</button>
+            </div>
+        </div>
+        <!-- ★★★ HTML修改结束 ★★★ -->
+
+        <div class="comment-input-section" id="commentInputSection">
+            <div class="comment-input-wrapper">
+                <input type="text" id="commentInput" placeholder="说点什么...">
+                <button class="comment-cancel-btn" onclick="closeCommentInput()">取消</button>
+                <button class="comment-send-btn" onclick="sendComment()">发送</button>
+            </div>
+        </div><div class="cards-container" id="cardsContainer">
+            <div class="hint" id="emptyHint">
+                <div class="hint-icon">📝</div>
+                <div>点击右下角红色按钮<br>添加第一条帖子吧！</div>
+            </div>
+        </div><div class="swipe-hint" id="swipeHint" style="display: none;">
+            ↑ 在图片上滑动，切换帖子 ↓
+        </div><button class="add-btn" onclick="openInput()">+</button>
+    </div>
+
+    <script>
+        let posts = [];
+        let filteredPosts = [];
+        let currentIndex = 0;
+        let selectedImageType = 'nature';
+        let selectedPostEmoji = null;
+        let currentCommentPostId = -1;
+        const STORAGE_KEY = 'xiaohongshu_posts';
+        const THEME_STORAGE_KEY = 'xiaohongshu_theme'; // 用于记住主题偏好
+
+        function toggleTheme() {
+            const body = document.body;
+            const themeToggleBtn = document.getElementById('themeToggleBtn');
+            body.classList.toggle('dark-theme'); // 给body添加或移除dark-theme类
+
+            if (body.classList.contains('dark-theme')) {
+                localStorage.setItem(THEME_STORAGE_KEY, 'dark'); // 记住选择了夜间模式
+                themeToggleBtn.textContent = '☀️'; // 切换成太阳图标
+            } else {
+                localStorage.setItem(THEME_STORAGE_KEY, 'light'); // 记住选择了日间模式
+                themeToggleBtn.textContent = '🌙'; // 换回月亮图标
+            }
+        }
+
+        function loadTheme() {
+            const savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
+            if (savedTheme === 'dark') {
+                document.body.classList.add('dark-theme');
+                document.getElementById('themeToggleBtn').textContent = '☀️';
+            }
+        }
+        const imageAPIs = {
+            nature: ['https://source.unsplash.com/400x180/?nature,landscape&sig='], city: ['https://source.unsplash.com/400x180/?city,architecture&sig='], food: ['https://source.unsplash.com/400x180/?food,cuisine&sig='], animal: ['https://source.unsplash.com/400x180/?animal,pet&sig='], art: ['https://source.unsplash.com/400x180/?art,abstract&sig='], random: ['https://picsum.photos/400/180?random=']
+        };
+
+        function selectImageType(type) {
+            selectedImageType = type;
+            document.querySelectorAll('.image-type-btn').forEach(btn => btn.classList.remove('active'));
+            const targetBtn = event.target.closest('.image-type-btn');
+            if(targetBtn) targetBtn.classList.add('active');
+        }
+
+        function selectPostEmoji(event) {
+            const clickedBtn = event.target.closest('.emoji-btn');
+            if (!clickedBtn) return;
+            const emoji = clickedBtn.dataset.emoji;
+
+            if (clickedBtn.classList.contains('active')) {
+                clickedBtn.classList.remove('active');
+                selectedPostEmoji = null;
+            } else {
+                document.querySelectorAll('.emoji-btn').forEach(btn => btn.classList.remove('active'));
+                clickedBtn.classList.add('active');
+                selectedPostEmoji = emoji;
+            }
+        }
+
+        function getRandomImageUrl(type) {
+            const apis = imageAPIs[type] || imageAPIs.random;
+            return apis[Math.floor(Math.random() * apis.length)] + Date.now();
+        }
+
+        function loadPosts() { posts = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); }
+        function savePosts() { localStorage.setItem(STORAGE_KEY, JSON.stringify(posts)); }
+        function findPostById(postId) { const postIndex = posts.findIndex(p => p.id === postId); return { post: postIndex > -1 ? posts[postIndex] : null, postIndex }; }
+        function findCommentById(post, commentId) { if (!post?.comments) return { comment: null, commentIndex: -1 }; const commentIndex = post.comments.findIndex(c => c.id === commentId); return { comment: commentIndex > -1 ? post.comments[commentIndex] : null, commentIndex }; }
+        function openInput() { document.getElementById('inputSection').classList.add('active'); document.getElementById('postContent').focus(); }
+        function closeInput() { document.getElementById('inputSection').classList.remove('active'); resetInputPanel(); }
+        
+        function openBatchImport() { document.getElementById('batchImportSection').classList.add('active'); document.getElementById('batchContent').focus(); }
+        
+        // ★★★ 修改后的关闭函数 ★★★
+        function closeBatchImport() {
+            const batchSection = document.getElementById('batchImportSection');
+            batchSection.classList.remove('active');
+            batchSection.querySelector('#batchContent').value = '';
+            batchSection.querySelector('#delimiterInput').value = '';
+            // 重置文件输入框，以便下次可以选择相同的文件
+            batchSection.querySelector('#fileInput').value = '';
+        }
+
+        function resetInputPanel() {
+             document.getElementById('postContent').value = '';
+             selectedPostEmoji = null;
+             document.querySelectorAll('.emoji-btn.active').forEach(btn => btn.classList.remove('active'));
+             document.querySelectorAll('.image-type-btn.active').forEach(btn => btn.classList.remove('active'));
+             document.querySelector('.image-type-btn[data-type="nature"]').classList.add('active');
+             selectedImageType = 'nature';
+        }
+        
+        // ★★★ 新增：处理文件选择的函数 ★★★
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (!file) {
+                return; // 用户取消了选择
+            }
+
+            // 限制文件类型为文本
+            if (file.type && !file.type.startsWith('text/')) {
+                alert('请选择一个文本文件 (例如 .txt)');
+                event.target.value = ''; // 重置输入框
+                return;
+            }
+
+            const reader = new FileReader();
+
+            // 文件读取成功的回调
+            reader.onload = function(e) {
+                const fileContent = e.target.result;
+                document.getElementById('batchContent').value = fileContent;
+                alert(`文件 "${file.name}" 的内容已成功加载！`);
+            };
+
+            // 文件读取失败的回调
+            reader.onerror = function() {
+                alert('读取文件时发生错误！');
+            };
+
+            // 以UTF-8编码读取文件，确保中文不乱码
+            reader.readAsText(file, 'UTF-8');
+        }
+
+        function generateBatchPosts() {
+            const longText = document.getElementById('batchContent').value.trim();
+            if (!longText) {
+                alert('请粘贴内容或从文件导入！');
+                return;
+            }
+            let delimiter = document.getElementById('delimiterInput').value;
+            if (delimiter === '\\n' || delimiter === '') {
+                delimiter = '\n';
+            }
+
+            const newPostContents = longText.split(delimiter)
+                                            .map(s => s.trim())
+                                            .filter(s => s.length > 0);
+
+            if (newPostContents.length === 0) {
+                alert('没有可用的内容来生成帖子。');
+                return;
+            }
+
+            if (!confirm(`即将根据您的文本和分隔符生成 ${newPostContents.length} 条新帖子。确定吗？`)) {
+                return;
+            }
+
+            const newPosts = newPostContents.map((content, index) => {
+                return {
+                    id: Date.now() + index, content: content, time: new Date().toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }), likes: 0, liked: false, emoji: getRandomEmoji(), imageUrl: getRandomImageUrl('random'), imageType: 'random', comments: [], commentCount: 0
+                };
+            });
+
+            posts.push(...newPosts);
+            savePosts();
+            closeBatchImport();
+            document.getElementById('searchInput').value = '';
+            handleSearch();
+            alert(`${newPosts.length} 条帖子已成功导入！`);
+        }
+
+
+        function addPost() {
+            const content = document.getElementById('postContent').value.trim();
+            if (!content) { alert('请输入内容！'); return; }
+
+            const post = {
+                id: Date.now(), content: content, time: new Date().toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }), likes: 0, liked: false, emoji: selectedPostEmoji || getRandomEmoji(), imageUrl: getRandomImageUrl(selectedImageType), imageType: selectedImageType, comments: [], commentCount: 0
+            };
+
+            posts.push(post);
+            savePosts();
+            closeInput();
+            
+            document.getElementById('searchInput').value = '';
+            handleSearch();
+        }
+
+        function getRandomEmoji() { const emojis = ['🌟', '💫', '✨', '🎨', '🎭', '🌈', '🎪', '🎯', '🎸', '🎵', '😊', '😂', '🥰', '😎', '🤔', '🥳', '😭']; return emojis[Math.floor(Math.random() * emojis.length)]; }
+        function getRandomCommentEmoji() { const emojis = ['🐶', '🐱', '🐭', '🐹', '🐰', '🦊', '🐻', '🐼', '🐨', '🐯', '🦁', '🐮', '🐷', '🐸', '🐵']; return emojis[Math.floor(Math.random() * emojis.length)]; }
+
+        function openCommentInput(postId) { currentCommentPostId = postId; document.getElementById('commentInputSection').classList.add('active'); document.getElementById('commentInput').focus(); }
+        function closeCommentInput() { document.getElementById('commentInputSection').classList.remove('active'); document.getElementById('commentInput').value = ''; currentCommentPostId = -1; }
+
+        function sendComment() {
+            const commentContent = document.getElementById('commentInput').value.trim();
+            if (!commentContent || currentCommentPostId === -1) return;
+            const { post } = findPostById(currentCommentPostId);
+            if (!post) return;
+            const comment = { id: Date.now(), content: commentContent, time: new Date().toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }), likes: 0, liked: false, emoji: getRandomCommentEmoji(), username: '评论者' + Math.floor(Math.random() * 100) };
+            post.comments = post.comments || [];
+            post.comments.push(comment); post.commentCount = post.comments.length;
+            savePosts(); closeCommentInput();
+            const activeCard = document.querySelector('.card.active');
+            if (activeCard) { const activeCardIndex = parseInt(activeCard.dataset.index, 10); const newCard = createCard(post, activeCardIndex); activeCard.parentNode.replaceChild(newCard, activeCard); document.querySelector(`.card[data-index="${activeCardIndex}"]`).classList.add('active'); }
+        }
+
+        function toggleCommentLike(postId, commentId) {
+            const { post } = findPostById(postId); const { comment } = findCommentById(post, commentId);
+            if (!comment) return;
+            comment.liked = !comment.liked; comment.likes += comment.liked ? 1 : -1; savePosts();
+            const btn = event.target.closest('.comment-like-btn');
+            if (btn) { btn.classList.toggle('liked', comment.liked); btn.querySelector('span:first-child').textContent = comment.liked ? '❤️' : '🤍'; btn.querySelector('span:last-child').textContent = comment.likes; }
+        }
+
+        function deleteComment(postId, commentId) {
+            if (!confirm('确定要删除这条评论吗？')) return;
+            const { post } = findPostById(postId); const { commentIndex } = findCommentById(post, commentId);
+            if (commentIndex > -1) {
+                post.comments.splice(commentIndex, 1); post.commentCount = post.comments.length; savePosts();
+                const activeCard = document.querySelector('.card.active');
+                if (activeCard) { const activeCardIndex = parseInt(activeCard.dataset.index, 10); const newCard = createCard(post, activeCardIndex); activeCard.parentNode.replaceChild(newCard, activeCard); document.querySelector(`.card[data-index="${activeCardIndex}"]`).classList.add('active'); }
+            }
+        }
+
+        function handleSearch() {
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+            filteredPosts = searchTerm ? posts.filter(post => post.content.toLowerCase().includes(searchTerm)) : [...posts];
+            currentIndex = filteredPosts.length > 0 ? filteredPosts.length - 1 : 0;
+            renderPosts();
+        }
+
+        function renderPosts() {
+            const container = document.getElementById('cardsContainer');
+            container.innerHTML = ''; 
+
+            const searchContainer = document.getElementById('searchContainer');
+            const topButtonsContainer = document.getElementById('topButtonsContainer');
+            const swipeHint = document.getElementById('swipeHint');
+
+            if (posts.length > 0) {
+                searchContainer.style.display = 'flex';
+                topButtonsContainer.style.display = 'flex';
+            } else {
+                searchContainer.style.display = 'none';
+                topButtonsContainer.style.display = 'none';
+            }
+
+            if (filteredPosts.length === 0) {
+                const searchTerm = document.getElementById('searchInput').value;
+                container.innerHTML = searchTerm ? `<div class="hint" id="emptyHint"><div class="hint-icon">🤷</div><div>没有找到与 "${searchTerm}" 相关的帖子</div></div>` : `<div class="hint" id="emptyHint"><div class="hint-icon">📝</div><div>点击右下角红色按钮<br>添加第一条帖子吧！</div></div>`;
+                swipeHint.style.display = 'none';
+                document.getElementById('searchResultCount').textContent = '0 / 0';
+                return;
+            }
+
+            swipeHint.style.display = 'block';
+            filteredPosts.forEach((post, index) => { container.appendChild(createCard(post, index)); });
+            updateCards();
+        }
+
+        function createCard(post, index) {
+            const card = document.createElement('div');
+            card.className = 'card';
+            card.setAttribute('data-index', index);
+            
+            const commentsHTML = post.comments?.length > 0 ? post.comments.map(comment => `
+                <div class="comment-item"><div class="comment-header"><div class="comment-avatar">${comment.emoji}</div><div class="comment-username">${comment.username}</div><div class="comment-time">${comment.time}</div><button class="delete-comment-btn" onclick="deleteComment(${post.id}, ${comment.id}); event.stopPropagation();">删除</button></div><div class="comment-content">${comment.content.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</div><div class="comment-actions"><button class="comment-like-btn ${comment.liked ? 'liked' : ''}" onclick="toggleCommentLike(${post.id}, ${comment.id}); event.stopPropagation();"><span>${comment.liked ? '❤️' : '🤍'}</span> <span>${comment.likes}</span></button></div></div>`).join('') : '<div class="no-comments">暂无评论，快来抢沙发吧~</div>';
+            
+            card.innerHTML = `<img src="${post.imageUrl}" alt="帖子图片" class="card-image"><button class="delete-btn" onclick="deletePost(${post.id}); event.stopPropagation();" title="删除">×</button><div class="card-body"><div class="card-header"><div class="avatar">${post.emoji}</div><div class="user-info"><div class="username">用户${post.id % 100}</div><div class="time">${post.time}</div></div></div><div class="card-content">${post.content.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</div><div class="card-footer"><button class="action-btn ${post.liked ? 'liked' : ''}" onclick="toggleLike(${post.id}); event.stopPropagation();"><span>${post.liked ? '❤️' : '🤍'}</span> <span>${post.likes}</span></button><button class="action-btn" onclick="openCommentInput(${post.id}); event.stopPropagation();"><span>💬</span> <span>${post.commentCount || 0}</span></button><button class="action-btn" onclick="sharePost(${post.id}); event.stopPropagation();"><span>🔗</span> <span>分享</span></button></div></div><div class="comments-section">${commentsHTML}</div>`;
+            
+            const img = card.querySelector('.card-image');
+            img.classList.add('loading');
+            img.onload = () => img.classList.remove('loading');
+            img.onerror = () => { img.classList.remove('loading'); img.src = `https://picsum.photos/400/180?random=${post.id}`; };
+            return card;
+        }
+
+        function updateCards() {
+            document.querySelectorAll('.card').forEach((card, index) => {
+                card.classList.remove('active', 'prev', 'next');
+                if (index === currentIndex) card.classList.add('active');
+                else if (index < currentIndex) card.classList.add('prev');
+                else card.classList.add('next');
+            });
+            if (filteredPosts.length > 0) { document.getElementById('searchResultCount').textContent = `${currentIndex + 1} / ${filteredPosts.length}`; }
+        }
+
+        function toggleLike(postId) {
+            const { post } = findPostById(postId); if (!post) return;
+            post.liked = !post.liked; post.likes += post.liked ? 1 : -1; savePosts();
+            const btn = event.target.closest('.action-btn'); if (btn) { btn.classList.toggle('liked', post.liked); btn.querySelector('span:first-child').textContent = post.liked ? '❤️' : '🤍'; btn.querySelector('span:last-child').textContent = post.likes; }
+        }
+
+        function deletePost(postId) {
+            if (!confirm('确定要删除这条帖子吗？')) return;
+            const { postIndex } = findPostById(postId); if (postIndex > -1) { posts.splice(postIndex, 1); savePosts(); handleSearch(); }
+        }
+        
+        function clearAllPosts() {
+            if (!confirm('确定要清空所有帖子吗？此操作不可恢复！')) return;
+            posts = []; localStorage.removeItem(STORAGE_KEY); document.getElementById('searchInput').value = ''; handleSearch();
+        }
+
+        function sharePost(postId) {
+            const { post } = findPostById(postId); if (!post) return;
+            navigator.clipboard.writeText(`快来看看这条有趣的帖子！\n\n内容：${post.content}`).then(() => alert('帖子内容已复制到剪贴板！')).catch(() => alert('分享失败，请手动复制。'));
+        }
+
+        let isThrottled = false; const throttleDuration = 600;
+        function handleScroll(deltaY) {
+            if (isThrottled || filteredPosts.length <= 1) return;
+            isThrottled = true;
+            if (deltaY > 0 && currentIndex < filteredPosts.length - 1) currentIndex++;
+            else if (deltaY < 0 && currentIndex > 0) currentIndex--;
+            updateCards();
+            setTimeout(() => { isThrottled = false; }, throttleDuration);
+        }
+
+        document.getElementById('cardsContainer').addEventListener('wheel', (e) => { if (e.target.closest('.card-image')) { e.preventDefault(); handleScroll(e.deltaY); } });
+        let touchStartY = 0; let touchStartedOnImage = false;
+        document.getElementById('cardsContainer').addEventListener('touchstart', (e) => { touchStartedOnImage = !!e.target.closest('.card-image'); if (touchStartedOnImage) { touchStartY = e.changedTouches[0].screenY; } }, { passive: true });
+        document.getElementById('cardsContainer').addEventListener('touchend', (e) => { if (!touchStartedOnImage) return; touchStartedOnImage = false; const deltaY = touchStartY - e.changedTouches[0].screenY; if (Math.abs(deltaY) > 50) handleScroll(deltaY > 0 ? 1 : -1); });
+
+        document.addEventListener('DOMContentLoaded', () => { loadPosts(); loadTheme(); handleSearch(); });
+    </script>
+        <!-- ★★★ PWA 魔法代码：注册离线管家 ★★★ -->
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js').then(registration => {
+                    console.log('ServiceWorker 注册成功: ', registration.scope);
+                }).catch(registrationError => {
+                    console.log('ServiceWorker 注册失败: ', registrationError);
+                });
+            });
+        }
+    </script>
+</body>
+</html>
